@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CKD Screening Research Prototype — Stage 1 Data Collection</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            clinical: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              500: '#0284c7',
+              600: '#0369a1',
+              700: '#075985',
+              900: '#0c4a6e',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .tab-active { color: #0369a1; background-color: #e0f2fe; }
+    canvas { touch-action: manipulation; }
+    /* Subtle pulsing dot for recording state */
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.2); }
+    }
+    .recording-dot { animation: pulse-dot 1s infinite; }
+    /* Custom scrollbar for clean tables */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col pb-24 md:pb-10">
+
+  <!-- Persistent Research Disclaimer Banner -->
+  <div class="bg-amber-50 border-b border-amber-200 text-amber-900 px-3 py-2 text-xs sm:text-sm sticky top-0 z-50 shadow-sm">
+    <div class="max-w-3xl mx-auto flex items-start gap-2">
+      <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+      </svg>
+      <p class="leading-snug">
+        <strong>Research Prototype Only:</strong> For demonstration and Stage 1 data collection. This is <strong>NOT</strong> a medical diagnosis or validated screening device. Always consult a qualified clinician for eGFR and ACR testing.
+      </p>
+    </div>
+  </div>
+
+  <!-- Top App Header -->
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">CKD Data-Collection App</h1>
+          <p class="text-xs text-slate-500">Stage 1 Field Prototype &bull; Local-Only Storage</p>
+        </div>
+      </div>
+      <div class="text-right">
+        <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold block">Participant ID</span>
+        <span id="header-pid" class="text-xs sm:text-sm font-mono font-semibold text-clinical-700 bg-clinical-50 border border-clinical-100 px-2 py-0.5 rounded-lg inline-block">—</span>
+      </div>
+    </div>
+
+    <!-- Desktop / Tablet Top Navigation Tabs -->
+    <nav class="hidden md:flex max-w-3xl mx-auto px-4 pb-2 gap-1.5" aria-label="Primary Tabs">
+      <button onclick="switchTab('ppg')" data-tab="ppg" class="nav-btn tab-active flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h3l2-7 4 14 3-9 2 2h4"/></svg>
+        1. Pulse (PPG)
+      </button>
+      <button onclick="switchTab('dipstick')" data-tab="dipstick" class="nav-btn text-slate-600 hover:bg-slate-100 flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082"/></svg>
+        2. Dipstick
+      </button>
+      <button onclick="switchTab('risk')" data-tab="risk" class="nav-btn text-slate-600 hover:bg-slate-100 flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z"/></svg>
+        3. Risk & Labels
+      </button>
+      <button onclick="switchTab('export')" data-tab="export" class="nav-btn text-slate-600 hover:bg-slate-100 flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+        4. Export
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-3xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
+
+    <!-- Toast Notification Banner (No alert() allowed) -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg flex items-center gap-2 max-w-[90vw]">
+      <span id="toast-msg">Saved</span>
+    </div>
+
+    <!-- =========================================================
+         TAB 1: FINGERTIP PULSE READER (PPG)
+         ========================================================= -->
+    <section id="tab-ppg" class="space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Fingertip Pulse Reader (PPG)</h2>
+            <p class="text-sm text-slate-500 mt-0.5">30-second red-channel photoplethysmography capture.</p>
+          </div>
+          <span id="ppg-status-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 shrink-0">Idle</span>
+        </div>
+
+        <!-- Step-by-step instructions -->
+        <div class="bg-clinical-50 border border-clinical-100 rounded-xl p-3 text-xs sm:text-sm text-clinical-900 space-y-1">
+          <p class="font-semibold">Instructions:</p>
+          <ol class="list-decimal list-inside space-y-0.5 text-slate-700">
+            <li>Tap <strong>Start Camera (30s)</strong> on your phone and allow rear camera access.</li>
+            <li>Gently cover both the <strong>rear camera lens and flash</strong> with your fingertip without pressing too hard.</li>
+            <li>Hold still for 30 seconds. No rear camera? Use <strong>Simulate PPG</strong> for testing.</li>
+          </ol>
+        </div>
+
+        <!-- Video Preview + Timer + Live BPM Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="relative bg-slate-900 rounded-xl overflow-hidden aspect-video sm:aspect-square flex items-center justify-center border border-slate-200">
+            <video id="ppg-video" playsinline muted class="w-full h-full object-cover hidden"></video>
+            <canvas id="ppg-sample-canvas" width="64" height="64" class="hidden"></canvas>
+            <div id="ppg-placeholder" class="text-center p-3 text-slate-400">
+              <svg class="w-8 h-8 mx-auto mb-1 opacity-60" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/>
+              </svg>
+              <span class="text-xs block">Camera preview</span>
+            </div>
+            <div id="ppg-rec-indicator" class="hidden absolute top-2 left-2 bg-red-600/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-white recording-dot"></span> REC
+            </div>
+          </div>
+
+          <div class="sm:col-span-2 grid grid-cols-2 gap-3">
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-center">
+              <span class="text-xs font-medium text-slate-500">Countdown</span>
+              <div class="text-3xl font-bold text-slate-900 mt-1 tabular-nums"><span id="ppg-timer">30</span><span class="text-base font-medium text-slate-400 ml-0.5">s</span></div>
+              <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
+                <div id="ppg-progress" class="bg-teal-600 h-1.5 rounded-full transition-all duration-200" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-center">
+              <span class="text-xs font-medium text-slate-500">Estimated Heart Rate</span>
+              <div class="text-3xl font-bold text-clinical-700 mt-1 tabular-nums"><span id="ppg-bpm">--</span><span class="text-sm font-medium text-slate-400 ml-1">BPM</span></div>
+              <span id="ppg-quality" class="text-[11px] text-slate-500 mt-1.5">Waiting for signal</span>
+            </div>
+
+            <div class="col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between text-xs">
+              <span class="text-slate-600">Mean Red Intensity: <strong id="ppg-red-val" class="text-slate-900 tabular-nums">—</strong></span>
+              <span class="text-slate-600">Samples: <strong id="ppg-sample-count" class="text-slate-900 tabular-nums">0</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real-Time PPG Waveform Canvas -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs text-slate-500">
+            <span class="font-medium">Live Red-Channel PPG Waveform</span>
+            <span id="ppg-torch-status">Torch: Auto/Check on start</span>
+          </div>
+          <div class="w-full h-40 bg-slate-900 rounded-xl border border-slate-700 overflow-hidden p-1">
+            <canvas id="ppg-wave-canvas" class="w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+          <button id="btn-ppg-camera" onclick="startPPG(false)" class="py-3 px-4 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/></svg>
+            Start Camera (30s)
+          </button>
+          <button id="btn-ppg-sim" onclick="startPPG(true)" class="py-3 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h3l2-7 4 14 3-9 2 2h4"/></svg>
+            Simulate PPG
+          </button>
+          <button id="btn-ppg-stop" onclick="stopPPG()" class="py-3 px-4 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold text-sm transition hidden">
+            Stop
+          </button>
+          <button id="btn-ppg-save" onclick="savePPGToRecord()" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition disabled:opacity-40" disabled>
+            Save to Record
+          </button>
+        </div>
+
+        <p id="ppg-saved-note" class="text-xs text-emerald-700 font-medium hidden"></p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 2: URINE DIPSTICK COLOR READER
+         ========================================================= -->
+    <section id="tab-dipstick" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Urine Dipstick Color Reader</h2>
+            <p class="text-sm text-slate-500 mt-0.5">White-balance calibration & qualitative Protein/Albumin pad matching.</p>
+          </div>
+          <button onclick="loadSampleDipstick()" class="text-xs font-semibold text-clinical-700 bg-clinical-50 hover:bg-clinical-100 border border-clinical-100 px-3 py-1.5 rounded-lg shrink-0">
+            Load Demo Strip
+          </button>
+        </div>
+
+        <div class="bg-clinical-50 border border-clinical-100 rounded-xl p-3 text-xs sm:text-sm text-clinical-900 space-y-1">
+          <p class="font-semibold">2-Step Calibration Instructions:</p>
+          <ol class="list-decimal list-inside space-y-0.5 text-slate-700">
+            <li>Upload or capture a photo of the dipstick next to a white reference card.</li>
+            <li>Select <strong>Step 1: White Patch</strong> and tap/click the white card area on the image.</li>
+            <li>Select <strong>Step 2: Test Pad</strong> and tap/click the Protein/Albumin pad on the dipstick.</li>
+          </ol>
+        </div>
+
+        <!-- Upload Input -->
+        <label class="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl border-2 border-dashed border-clinical-300 bg-clinical-50/50 hover:bg-clinical-50 text-clinical-700 font-semibold text-sm cursor-pointer transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+          Take Photo or Upload Dipstick Image
+          <input id="dipstick-file" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleDipstickUpload(event)" />
+        </label>
+
+        <!-- Sampling Mode Toggle -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="mode-white" onclick="setDipstickMode('white')" class="py-2.5 px-3 rounded-xl border-2 border-clinical-600 bg-clinical-50 text-clinical-900 font-semibold text-xs sm:text-sm transition">
+            Step 1: Sample White Patch
+          </button>
+          <button id="mode-pad" onclick="setDipstickMode('pad')" class="py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-semibold text-xs sm:text-sm transition">
+            Step 2: Sample Test Pad
+          </button>
+        </div>
+
+        <!-- Image Canvas -->
+        <div class="relative w-full bg-slate-100 rounded-xl border border-slate-200 overflow-hidden flex items-center justify-center min-h-[220px]">
+          <canvas id="dipstick-canvas" class="max-w-full h-auto cursor-crosshair block"></canvas>
+          <div id="dipstick-empty" class="text-center p-6 text-slate-400 text-sm">
+            No image loaded yet. Upload a photo or tap <strong>Load Demo Strip</strong> above.
+          </div>
+        </div>
+
+        <!-- Sampled Color Results -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center gap-3">
+            <div id="swatch-white" class="w-11 h-11 rounded-lg border border-slate-300 bg-white shrink-0"></div>
+            <div class="text-xs min-w-0">
+              <div class="font-semibold text-slate-700">Reference White Patch</div>
+              <div id="text-white-rgb" class="font-mono text-slate-500 mt-0.5">Not sampled</div>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center gap-3">
+            <div id="swatch-pad" class="w-11 h-11 rounded-lg border border-slate-300 bg-slate-200 shrink-0"></div>
+            <div class="text-xs min-w-0">
+              <div class="font-semibold text-slate-700">Calibrated Pad Color</div>
+              <div id="text-pad-rgb" class="font-mono text-slate-500 mt-0.5">Not sampled</div>
+              <div id="text-pad-match" class="font-bold text-clinical-700 mt-0.5">Match: —</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Reference Swatches Legend -->
+        <div>
+          <span class="text-xs font-semibold text-slate-500 block mb-2">Protein/Albumin Reference Swatches (Approximate)</span>
+          <div id="reference-swatches" class="grid grid-cols-5 gap-1.5 text-center text-[10px] sm:text-xs"></div>
+        </div>
+
+        <button id="btn-dipstick-save" onclick="saveDipstickToRecord()" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition disabled:opacity-40" disabled>
+          Save Dipstick Reading to Record
+        </button>
+        <p id="dipstick-saved-note" class="text-xs text-emerald-700 font-medium hidden"></p>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 3: RISK QUESTIONNAIRE & CLINICAL REFERENCE LABELS
+         ========================================================= -->
+    <section id="tab-risk" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-5">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Risk Questionnaire & Reference Labels</h2>
+          <p class="text-sm text-slate-500 mt-0.5">Anonymized participant factors and optional clinic lab ground-truth values.</p>
+        </div>
+
+        <!-- Participant ID -->
+        <div class="flex flex-col sm:flex-row gap-2">
+          <div class="flex-1">
+            <label for="input-pid" class="block text-xs font-semibold text-slate-600 mb-1">Anonymized Participant ID (no names)</label>
+            <input id="input-pid" type="text" placeholder="e.g. CKD-2026-001" oninput="updateRiskAndState()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-clinical-500" />
+          </div>
+          <button onclick="generateParticipantID()" class="sm:mt-5 py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm transition shrink-0">
+            Auto-Generate ID
+          </button>
+        </div>
+
+        <!-- Risk Factors Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="input-age" class="block text-xs font-semibold text-slate-600 mb-1">Age (years)</label>
+            <input id="input-age" type="number" min="18" max="120" placeholder="e.g. 52" oninput="updateRiskAndState()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-clinical-500" />
+          </div>
+          <div>
+            <label for="input-sex" class="block text-xs font-semibold text-slate-600 mb-1">Sex</label>
+            <select id="input-sex" onchange="updateRiskAndState()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-clinical-500">
+              <option value="">Select...</option>
+              <option value="Female">Female</option>
+              <option value="Male">Male</option>
+              <option value="Other">Other / Prefer not to say</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-diabetes" class="block text-xs font-semibold text-slate-600 mb-1">Diabetes History</label>
+            <select id="input-diabetes" onchange="updateRiskAndState()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-clinical-500">
+              <option value="No">No</option>
+              <option value="Yes">Yes</option>
+              <option value="Unknown">Unknown</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-htn" class="block text-xs font-semibold text-slate-600 mb-1">Hypertension (High BP)</label>
+            <select id="input-htn" onchange="updateRiskAndState()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-clinical-500">
+              <option value="No">No</option>
+              <option value="Yes">Yes</option>
+              <option value="Unknown">Unknown</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-smoking" class="block text-xs font-semibold text-slate-600 mb-1">Smoking Status</label>
+            <select id="input-smoking" onchange="updateRiskAndState()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-clinical-500">
+              <option value="Never">Never</option>
+              <option value="Former">Former</option>
+              <option value="Current">Current</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-family" class="block text-xs font-semibold text-slate-600 mb-1">Family History of Kidney Disease</label>
+            <select id="input-family" onchange="updateRiskAndState()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-clinical-500">
+              <option value="No">No</option>
+              <option value="Yes">Yes</option>
+              <option value="Unknown">Unknown</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Non-Diagnostic Screening Flag Output -->
+        <div id="risk-flag-box" class="rounded-xl border border-teal-200 bg-teal-50 p-4">
+          <div class="text-xs uppercase tracking-wider font-bold text-teal-700">Non-Diagnostic Screening Flag</div>
+          <div id="risk-flag-title" class="text-base font-bold text-teal-900 mt-1">Standard Risk Factors</div>
+          <p id="risk-flag-desc" class="text-xs sm:text-sm text-teal-800 mt-1">
+            Based on the entered questionnaire items alone, no major CKD risk factors are flagged. This is not a medical diagnosis.
+          </p>
+        </div>
+
+        <!-- Optional Clinic Reference Values (Stage 1 Ground-Truth Labels) -->
+        <div class="border-t border-slate-200 pt-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">Optional Clinic Reference Values (Stage 1 Labels)</h3>
+            <p class="text-xs text-slate-500">Enter lab/clinic ground-truth values if available to train and validate Stage 2 models.</p>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label for="input-sbp" class="block text-xs font-semibold text-slate-600 mb-1">Cuff SBP (mmHg)</label>
+              <input id="input-sbp" type="number" placeholder="120" oninput="updateRiskAndState()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-clinical-500" />
+            </div>
+            <div>
+              <label for="input-dbp" class="block text-xs font-semibold text-slate-600 mb-1">Cuff DBP (mmHg)</label>
+              <input id="input-dbp" type="number" placeholder="80" oninput="updateRiskAndState()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-clinical-500" />
+            </div>
+            <div>
+              <label for="input-egfr" class="block text-xs font-semibold text-slate-600 mb-1">eGFR (mL/min)</label>
+              <input id="input-egfr" type="number" placeholder="90" oninput="updateRiskAndState()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-clinical-500" />
+            </div>
+            <div>
+              <label for="input-acr" class="block text-xs font-semibold text-slate-600 mb-1">ACR (mg/g)</label>
+              <input id="input-acr" type="number" placeholder="15" oninput="updateRiskAndState()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-clinical-500" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 4: RECORD EXPORT & LOG
+         ========================================================= -->
+    <section id="tab-export" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Record Export & Session Log</h2>
+          <p class="text-sm text-slate-500 mt-0.5">All data stays locally in your browser until you export it.</p>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <span class="text-slate-500 block">Participant ID</span>
+            <strong id="exp-pid" class="font-mono text-slate-900 text-sm block mt-0.5 truncate">—</strong>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <span class="text-slate-500 block">Pulse (PPG)</span>
+            <strong id="exp-bpm" class="text-slate-900 text-sm block mt-0.5">—</strong>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <span class="text-slate-500 block">Dipstick Match</span>
+            <strong id="exp-dipstick" class="text-slate-900 text-sm block mt-0.5">—</strong>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <span class="text-slate-500 block">Risk Flag</span>
+            <strong id="exp-risk" class="text-slate-900 text-sm block mt-0.5 truncate">—</strong>
+          </div>
+        </div>
+
+        <!-- JSON Preview -->
+        <div>
+          <label class="text-xs font-semibold text-slate-600 block mb-1">JSON Record Preview</label>
+          <pre id="export-json-preview" class="bg-slate-900 text-slate-100 rounded-xl p-3.5 text-[11px] sm:text-xs font-mono overflow-x-auto max-h-64 leading-relaxed"></pre>
+        </div>
+
+        <!-- Export Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button onclick="copyJSON()" class="py-3 px-4 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white font-semibold text-sm shadow-sm transition">
+            Copy JSON Record
+          </button>
+          <button onclick="downloadJSON()" class="py-3 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition">
+            Download JSON File
+          </button>
+          <button onclick="downloadCSV()" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold text-sm shadow-sm transition">
+            Download CSV File
+          </button>
+          <button onclick="resetRecord()" class="py-3 px-4 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-semibold text-sm transition">
+            Clear / Next Participant
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-2 py-1.5 z-40 shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
+    <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
+      <button onclick="switchTab('ppg')" data-tab="ppg" class="nav-btn tab-active flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h3l2-7 4 14 3-9 2 2h4"/></svg>
+        Pulse
+      </button>
+      <button onclick="switchTab('dipstick')" data-tab="dipstick" class="nav-btn text-slate-500 flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3"/></svg>
+        Dipstick
+      </button>
+      <button onclick="switchTab('risk')" data-tab="risk" class="nav-btn text-slate-500 flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586"/></svg>
+        Risk
+      </button>
+      <button onclick="switchTab('export')" data-tab="export" class="nav-btn text-slate-500 flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+        Export
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================
+    // GLOBAL APPLICATION STATE
+    // =========================================================
+    const state = {
+      participantId: '',
+      createdAt: new Date().toISOString(),
+      ppg: null,
+      dipstick: null,
+      questionnaire: {
+        age: null, sex: '', diabetes: 'No', hypertension: 'No', smoking: 'Never', familyHistory: 'No'
+      },
+      screeningFlag: 'Standard Risk Factors',
+      clinicalLabels: {
+        cuffSBP: null, cuffDBP: null, eGFR: null, ACR: null
+      }
+    };
+
+    // Show non-blocking toast message
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    // Tab Navigation
+    function switchTab(tabId) {
+      ['ppg', 'dipstick', 'risk', 'export'].forEach(id => {
+        document.getElementById('tab-' + id).classList.toggle('hidden', id !== tabId);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabId;
+        btn.classList.toggle('tab-active', isActive);
+        btn.classList.toggle('text-slate-600', !isActive);
+        btn.classList.toggle('text-slate-500', !isActive);
+      });
+      if (tabId === 'ppg') resizePPGWaveCanvas();
+      if (tabId === 'export') refreshExportView();
+    }
+
+    // Generate anonymized Participant ID
+    function generateParticipantID() {
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      const yr = new Date().getFullYear();
+      const pid = `CKD-${yr}-${rand}`;
+      document.getElementById('input-pid').value = pid;
+      updateRiskAndState();
+      showToast('Generated ID: ' + pid);
+    }
+
+    // =========================================================
+    // TAB 1: FINGERTIP PULSE READER (PPG)
+    // =========================================================
+    let ppgStream = null;
+    let ppgInterval = null;
+    let ppgCountdownTimer = null;
+    let ppgRunning = false;
+    let ppgSamples = [];
+    let ppgRemaining = 30;
+    let ppgMode = 'idle'; // 'camera' | 'simulation'
+    let ppgLastBPM = null;
+
+    function resizePPGWaveCanvas() {
+      const c = document.getElementById('ppg-wave-canvas');
+      if (!c) return;
+      const rect = c.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        c.width = rect.width * (window.devicePixelRatio || 1);
+        c.height = rect.height * (window.devicePixelRatio || 1);
+      }
+      drawPPGWave();
+    }
+    window.addEventListener('resize', resizePPGWaveCanvas);
+
+    async function startPPG(simulate = false) {
+      stopPPG();
+      ppgSamples = [];
+      ppgRemaining = 30;
+      ppgLastBPM = null;
+      ppgMode = simulate ? 'simulation' : 'camera';
+
+      document.getElementById('ppg-timer').textContent = '30';
+      document.getElementById('ppg-progress').style.width = '0%';
+      document.getElementById('ppg-bpm').textContent = '--';
+      document.getElementById('ppg-sample-count').textContent = '0';
+      document.getElementById('ppg-save-note')?.classList.add('hidden');
+      document.getElementById('btn-ppg-save').disabled = true;
+      document.getElementById('btn-ppg-stop').classList.remove('hidden');
+      document.getElementById('btn-ppg-camera').classList.add('hidden');
+      document.getElementById('btn-ppg-sim').classList.add('hidden');
+      document.getElementById('ppg-rec-indicator').classList.remove('hidden');
+      document.getElementById('ppg-status-badge').textContent = simulate ? 'Simulating' : 'Recording';
+      document.getElementById('ppg-status-badge').className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-red-100 text-red-700 shrink-0';
+
+      if (!simulate) {
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Camera API not supported on this browser.');
+          }
+          ppgStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 320 }, height: { ideal: 240 } },
+            audio: false
+          });
+          const video = document.getElementById('ppg-video');
+          video.srcObject = ppgStream;
+          await video.play();
+          video.classList.remove('hidden');
+          document.getElementById('ppg-placeholder').classList.add('hidden');
+
+          // Try enabling torch/flash if supported by device
+          const track = ppgStream.getVideoTracks()[0];
+          const caps = track.getCapabilities ? track.getCapabilities() : {};
+          if (caps.torch) {
+            await track.applyConstraints({ advanced: [{ torch: true }] });
+            document.getElementById('ppg-torch-status').textContent = 'Torch: ON';
+          } else {
+            document.getElementById('ppg-torch-status').textContent = 'Torch: Not supported (use bright light)';
+          }
+        } catch (err) {
+          showToast('Camera unavailable — switching to Simulation mode');
+          ppgMode = 'simulation';
+          document.getElementById('ppg-status-badge').textContent = 'Simulating';
+          document.getElementById('ppg-torch-status').textContent = 'Simulation Mode';
+        }
+      } else {
+        document.getElementById('ppg-torch-status').textContent = 'Simulation Mode (72 BPM target)';
+      }
+
+      ppgRunning = true;
+      resizePPGWaveCanvas();
+      const startTime = Date.now();
+      const sampleCanvas = document.getElementById('ppg-sample-canvas');
+      const sCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+      const video = document.getElementById('ppg-video');
+
+      // Sampling loop ~25 Hz
+      ppgInterval = setInterval(() => {
+        if (!ppgRunning) return;
+        const elapsed = (Date.now() - startTime) / 1000;
+        let redVal = 128;
+
+        if (ppgMode === 'camera' && video.readyState >= 2) {
+          sCtx.drawImage(video, 0, 0, 64, 64);
+          const frame = sCtx.getImageData(0, 0, 64, 64).data;
+          let sumR = 0;
+          const pixels = frame.length / 4;
+          for (let i = 0; i < frame.length; i += 4) sumR += frame[i];
+          redVal = sumR / pixels;
+        } else {
+          // Synthetic realistic PPG waveform (~72 BPM + dicrotic notch + light noise)
+          const hrHz = 72 / 60;
+          const phase = (elapsed * hrHz) % 1;
+          const systolic = Math.exp(-Math.pow((phase - 0.18) / 0.08, 2));
+          const dicrotic = 0.35 * Math.exp(-Math.pow((phase - 0.42) / 0.1, 2));
+          redVal = 180 + 18 * (systolic + dicrotic) + (Math.random() - 0.5) * 1.4;
+        }
+
+        ppgSamples.push({ t: elapsed, r: redVal });
+        document.getElementById('ppg-red-val').textContent = redVal.toFixed(1);
+        document.getElementById('ppg-sample-count').textContent = ppgSamples.length;
+
+        if (ppgSamples.length >= 60) {
+          const bpm = estimateBPM(ppgSamples.slice(-200));
+          if (bpm) {
+            ppgLastBPM = bpm;
+            document.getElementById('ppg-bpm').textContent = Math.round(bpm);
+            document.getElementById('ppg-quality').textContent = ppgMode === 'simulation' ? 'Simulated signal' : 'Signal captured';
+          }
+        }
+        drawPPGWave();
+      }, 40);
+
+      // Countdown timer
+      ppgCountdownTimer = setInterval(() => {
+        ppgRemaining -= 1;
+        document.getElementById('ppg-timer').textContent = Math.max(0, ppgRemaining);
+        document.getElementById('ppg-progress').style.width = `${((30 - ppgRemaining) / 30) * 100}%`;
+        if (ppgRemaining <= 0) {
+          stopPPG(true);
+          showToast('30s PPG capture complete! Tap Save to Record.');
+        }
+      }, 1000);
+    }
+
+    function stopPPG(completed = false) {
+      ppgRunning = false;
+      clearInterval(ppgInterval);
+      clearInterval(ppgCountdownTimer);
+      if (ppgStream) {
+        ppgStream.getTracks().forEach(t => t.stop());
+        ppgStream = null;
+      }
+      const video = document.getElementById('ppg-video');
+      video.classList.add('hidden');
+      document.getElementById('ppg-placeholder').classList.remove('hidden');
+      document.getElementById('ppg-rec-indicator').classList.add('hidden');
+      document.getElementById('btn-ppg-stop').classList.add('hidden');
+      document.getElementById('btn-ppg-camera').classList.remove('hidden');
+      document.getElementById('btn-ppg-sim').classList.remove('hidden');
+      document.getElementById('ppg-status-badge').textContent = completed ? 'Complete' : 'Stopped';
+      document.getElementById('ppg-status-badge').className = completed
+        ? 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 shrink-0'
+        : 'text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 shrink-0';
+
+      if (ppgSamples.length >= 20) {
+        document.getElementById('btn-ppg-save').disabled = false;
+      }
+    }
+
+    function drawPPGWave() {
+      const c = document.getElementById('ppg-wave-canvas');
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Subtle grid lines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        ctx.beginPath(); ctx.moveTo(0, (h / 4) * i); ctx.lineTo(w, (h / 4) * i); ctx.stroke();
+      }
+
+      const slice = ppgSamples.slice(-150);
+      if (slice.length < 2) return;
+      const vals = slice.map(s => s.r);
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      const range = Math.max(max - min, 0.5);
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      slice.forEach((pt, idx) => {
+        const x = (idx / (slice.length - 1)) * w;
+        const y = h - ((pt.r - min) / range) * (h * 0.8) - h * 0.1;
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    // Simple peak-counting BPM estimator with smoothing
+    function estimateBPM(samples) {
+      if (samples.length < 40) return null;
+      const smooth = [];
+      for (let i = 1; i < samples.length - 1; i++) {
+        smooth.push({ t: samples[i].t, v: (samples[i - 1].r + samples[i].r + samples[i + 1].r) / 3 });
+      }
+      const mean = smooth.reduce((a, b) => a + b.v, 0) / smooth.length;
+      const peaks = [];
+      for (let i = 2; i < smooth.length - 2; i++) {
+        if (smooth[i].v > mean && smooth[i].v > smooth[i - 1].v && smooth[i].v > smooth[i + 1].v) {
+          if (!peaks.length || smooth[i].t - peaks[peaks.length - 1].t > 0.35) {
+            peaks.push(smooth[i]);
+          }
+        }
+      }
+      if (peaks.length < 2) return null;
+      const dur = peaks[peaks.length - 1].t - peaks[0].t;
+      const bpm = ((peaks.length - 1) / dur) * 60;
+      return (bpm >= 40 && bpm <= 180) ? bpm : null;
+    }
+
+    function savePPGToRecord() {
+      const meanR = ppgSamples.length
+        ? (ppgSamples.reduce((a, b) => a + b.r, 0) / ppgSamples.length).toFixed(2)
+        : null;
+      state.ppg = {
+        timestamp: new Date().toISOString(),
+        mode: ppgMode,
+        durationSec: 30 - ppgRemaining,
+        sampleCount: ppgSamples.length,
+        meanRedIntensity: Number(meanR),
+        estimatedBPM: ppgLastBPM ? Math.round(ppgLastBPM) : null
+      };
+      const note = document.getElementById('ppg-saved-note');
+      note.textContent = `Saved PPG reading: ${state.ppg.estimatedBPM ?? '--'} BPM (${state.ppg.mode}, ${state.ppg.sampleCount} samples)`;
+      note.classList.remove('hidden');
+      showToast('PPG reading saved to record');
+      refreshExportView();
+    }
+
+    // =========================================================
+    // TAB 2: URINE DIPSTICK COLOR READER
+    // =========================================================
+    const PROTEIN_SWATCHES = [
+      { label: 'Negative', rgb: [212, 224, 140], hex: '#d4e08c' },
+      { label: 'Trace',    rgb: [193, 214, 134], hex: '#c1d686' },
+      { label: '1+ (30)',  rgb: [152, 198, 137], hex: '#98c689' },
+      { label: '2+ (100)', rgb: [106, 175, 139], hex: '#6aaf8b' },
+      { label: '3+ (300+)',rgb: [72, 142, 130],  hex: '#488e82' }
+    ];
+
+    let dipstickMode = 'white'; // 'white' | 'pad'
+    let whiteRefRGB = null;
+    let sampledPadData = null;
+
+    function renderReferenceSwatches() {
+      const container = document.getElementById('reference-swatches');
+      container.innerHTML = PROTEIN_SWATCHES.map(s => `
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-1.5">
+          <div class="w-full h-6 rounded mb-1 border border-black/10" style="background:${s.hex}"></div>
+          <div class="font-semibold text-slate-700 leading-tight">${s.label}</div>
+        </div>
+      `).join('');
+    }
+
+    function setDipstickMode(mode) {
+      dipstickMode = mode;
+      const wBtn = document.getElementById('mode-white');
+      const pBtn = document.getElementById('mode-pad');
+      if (mode === 'white') {
+        wBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-clinical-600 bg-clinical-50 text-clinical-900 font-semibold text-xs sm:text-sm transition';
+        pBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-semibold text-xs sm:text-sm transition';
+      } else {
+        pBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-clinical-600 bg-clinical-50 text-clinical-900 font-semibold text-xs sm:text-sm transition';
+        wBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-semibold text-xs sm:text-sm transition';
+      }
+    }
+
+    function handleDipstickUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.getElementById('dipstick-canvas');
+          const maxW = 700;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          document.getElementById('dipstick-empty').classList.add('hidden');
+          showToast('Image loaded! Tap White Patch first.');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Draw a synthetic demo strip with slightly warm lighting so users can test calibration immediately
+    function loadSampleDipstick() {
+      const canvas = document.getElementById('dipstick-canvas');
+      canvas.width = 500;
+      canvas.height = 240;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(0, 0, 500, 240);
+
+      // Warm-tinted white reference card
+      ctx.fillStyle = '#f5ecd8';
+      ctx.fillRect(30, 35, 160, 170);
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 13px Inter, sans-serif';
+      ctx.fillText('WHITE CARD', 62, 188);
+
+      // Dipstick plastic strip
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(230, 60, 240, 120);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeRect(230, 60, 240, 120);
+
+      // Protein/Albumin test pad (simulated 1+ with warm cast)
+      ctx.fillStyle = '#92be7e';
+      ctx.fillRect(265, 85, 70, 70);
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 12px Inter, sans-serif';
+      ctx.fillText('Protein Pad', 266, 172);
+
+      // Secondary pad
+      ctx.fillStyle = '#dfd895';
+      ctx.fillRect(365, 85, 70, 70);
+      ctx.fillText('Other Pad', 371, 172);
+
+      document.getElementById('dipstick-empty').classList.add('hidden');
+      setDipstickMode('white');
+      showToast('Demo strip loaded! Tap White Card, then Protein Pad.');
+    }
+
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+    }
+
+    document.getElementById('dipstick-canvas').addEventListener('click', function (e) {
+      const rect = this.getBoundingClientRect();
+      if (!this.width || !this.height) return;
+      const x = Math.floor((e.clientX - rect.left) * (this.width / rect.width));
+      const y = Math.floor((e.clientY - rect.top) * (this.height / rect.height));
+      const ctx = this.getContext('2d', { willReadFrequently: true });
+      const data = ctx.getImageData(Math.max(0, x - 2), Math.max(0, y - 2), 5, 5).data;
+      let r = 0, g = 0, b = 0, count = data.length / 4;
+      for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
+      r /= count; g /= count; b /= count;
+
+      if (dipstickMode === 'white') {
+        whiteRefRGB = [r, g, b];
+        const hex = rgbToHex(r, g, b);
+        document.getElementById('swatch-white').style.backgroundColor = hex;
+        document.getElementById('text-white-rgb').textContent = `RGB(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+        setDipstickMode('pad');
+        showToast('White reference saved! Now tap the test pad.');
+      } else {
+        // Simple white-balance scaling
+        let cr = r, cg = g, cb = b;
+        if (whiteRefRGB) {
+          cr = Math.min(255, (r / Math.max(whiteRefRGB[0], 1)) * 255);
+          cg = Math.min(255, (g / Math.max(whiteRefRGB[1], 1)) * 255);
+          cb = Math.min(255, (b / Math.max(whiteRefRGB[2], 1)) * 255);
+        }
+        const hex = rgbToHex(cr, cg, cb);
+        // Find nearest swatch via Euclidean RGB distance
+        let best = PROTEIN_SWATCHES[0], minD = Infinity;
+        PROTEIN_SWATCHES.forEach(s => {
+          const d = Math.hypot(cr - s.rgb[0], cg - s.rgb[1], cb - s.rgb[2]);
+          if (d < minD) { minD = d; best = s; }
+        });
+
+        sampledPadData = {
+          calibratedRGB: [Math.round(cr), Math.round(cg), Math.round(cb)],
+          hex,
+          whiteBalanced: Boolean(whiteRefRGB),
+          qualitativeMatch: best.label,
+          distance: Number(minD.toFixed(1))
+        };
+
+        document.getElementById('swatch-pad').style.backgroundColor = hex;
+        document.getElementById('text-pad-rgb').textContent = `RGB(${sampledPadData.calibratedRGB.join(', ')}) ${hex}`;
+        document.getElementById('text-pad-match').textContent = `Match: ${best.label}`;
+        document.getElementById('btn-dipstick-save').disabled = false;
+      }
+    });
+
+    function saveDipstickToRecord() {
+      if (!sampledPadData) return;
+      state.dipstick = {
+        timestamp: new Date().toISOString(),
+        ...sampledPadData
+      };
+      const note = document.getElementById('dipstick-saved-note');
+      note.textContent = `Saved dipstick match: ${state.dipstick.qualitativeMatch} (${state.dipstick.hex})`;
+      note.classList.remove('hidden');
+      showToast('Dipstick reading saved to record');
+      refreshExportView();
+    }
+
+    // =========================================================
+    // TAB 3: RISK QUESTIONNAIRE & CLINICAL LABELS
+    // =========================================================
+    function updateRiskAndState() {
+      const pid = document.getElementById('input-pid').value.trim();
+      state.participantId = pid;
+      document.getElementById('header-pid').textContent = pid || '—';
+
+      const age = Number(document.getElementById('input-age').value) || null;
+      const sex = document.getElementById('input-sex').value;
+      const diabetes = document.getElementById('input-diabetes').value;
+      const hypertension = document.getElementById('input-htn').value;
+      const smoking = document.getElementById('input-smoking').value;
+      const familyHistory = document.getElementById('input-family').value;
+
+      state.questionnaire = { age, sex, diabetes, hypertension, smoking, familyHistory };
+
+      state.clinicalLabels = {
+        cuffSBP: Number(document.getElementById('input-sbp').value) || null,
+        cuffDBP: Number(document.getElementById('input-dbp').value) || null,
+        eGFR: Number(document.getElementById('input-egfr').value) || null,
+        ACR: Number(document.getElementById('input-acr').value) || null
+      };
+
+      // Simple non-diagnostic risk-factor flagging
+      const elevated = (diabetes === 'Yes' || hypertension === 'Yes' || familyHistory === 'Yes' || (age && age >= 60));
+      const box = document.getElementById('risk-flag-box');
+      const title = document.getElementById('risk-flag-title');
+      const desc = document.getElementById('risk-flag-desc');
+
+      if (elevated) {
+        state.screeningFlag = 'Elevated Risk Factors — Consider discussing an eGFR and ACR test with a doctor';
+        box.className = 'rounded-xl border border-amber-300 bg-amber-50 p-4';
+        title.className = 'text-base font-bold text-amber-900 mt-1';
+        title.textContent = 'Elevated Risk Factors';
+        desc.className = 'text-xs sm:text-sm text-amber-800 mt-1';
+        desc.textContent = 'One or more CKD risk factors are present. Consider discussing a clinic eGFR and urine ACR test with a doctor. This is NOT a diagnosis.';
+      } else {
+        state.screeningFlag = 'Standard Risk Factors';
+        box.className = 'rounded-xl border border-teal-200 bg-teal-50 p-4';
+        title.className = 'text-base font-bold text-teal-900 mt-1';
+        title.textContent = 'Standard Risk Factors';
+        desc.className = 'text-xs sm:text-sm text-teal-800 mt-1';
+        desc.textContent = 'Based on the entered questionnaire items alone, no major CKD risk factors are flagged. This is not a medical diagnosis.';
+      }
+      refreshExportView();
+    }
+
+    // =========================================================
+    // TAB 4: EXPORT & RECORD LOG
+    // =========================================================
+    function refreshExportView() {
+      document.getElementById('exp-pid').textContent = state.participantId || '—';
+      document.getElementById('exp-bpm').textContent = state.ppg?.estimatedBPM ? `${state.ppg.estimatedBPM} BPM` : '—';
+      document.getElementById('exp-dipstick').textContent = state.dipstick?.qualitativeMatch || '—';
+      document.getElementById('exp-risk').textContent = state.screeningFlag.startsWith('Elevated') ? 'Elevated' : 'Standard';
+      document.getElementById('export-json-preview').textContent = JSON.stringify(state, null, 2);
+    }
+
+    function copyJSON() {
+      const text = JSON.stringify(state, null, 2);
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('JSON record copied to clipboard!');
+    }
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadJSON() {
+      const pid = state.participantId || 'record';
+      downloadFile(JSON.stringify(state, null, 2), `${pid}.json`, 'application/json');
+      showToast(`Downloaded ${pid}.json`);
+    }
+
+    function downloadCSV() {
+      const pid = state.participantId || 'record';
+      const headers = [
+        'participant_id', 'created_at', 'ppg_mode', 'ppg_bpm', 'ppg_mean_red',
+        'dipstick_match', 'dipstick_hex', 'age', 'sex', 'diabetes', 'hypertension',
+        'smoking', 'family_history', 'screening_flag', 'cuff_sbp', 'cuff_dbp', 'egfr', 'acr'
+      ];
+      const row = [
+        state.participantId, state.createdAt, state.ppg?.mode ?? '', state.ppg?.estimatedBPM ?? '',
+        state.ppg?.meanRedIntensity ?? '', state.dipstick?.qualitativeMatch ?? '', state.dipstick?.hex ?? '',
+        state.questionnaire.age ?? '', state.questionnaire.sex, state.questionnaire.diabetes,
+        state.questionnaire.hypertension, state.questionnaire.smoking, state.questionnaire.familyHistory,
+        state.screeningFlag, state.clinicalLabels.cuffSBP ?? '', state.clinicalLabels.cuffDBP ?? '',
+        state.clinicalLabels.eGFR ?? '', state.clinicalLabels.ACR ?? ''
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+      downloadFile(headers.join(',') + '\n' + row, `${pid}.csv`, 'text/csv');
+      showToast(`Downloaded ${pid}.csv`);
+    }
+
+    function resetRecord() {
+      state.ppg = null;
+      state.dipstick = null;
+      state.createdAt = new Date().toISOString();
+      ['input-age', 'input-sex', 'input-sbp', 'input-dbp', 'input-egfr', 'input-acr'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('input-diabetes').value = 'No';
+      document.getElementById('input-htn').value = 'No';
+      document.getElementById('input-smoking').value = 'Never';
+      document.getElementById('input-family').value = 'No';
+      document.getElementById('ppg-saved-note').classList.add('hidden');
+      document.getElementById('dipstick-saved-note').classList.add('hidden');
+      generateParticipantID();
+      showToast('Cleared for next participant');
+    }
+
+    // Initialize on load
+    window.addEventListener('load', () => {
+      renderReferenceSwatches();
+      generateParticipantID();
+      resizePPGWaveCanvas();
+      refreshExportView();
+    });
+  </script>
+</body>
+</html>
